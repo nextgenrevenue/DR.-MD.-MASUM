@@ -1148,13 +1148,13 @@ function renderTokenTable(tokens) {
             <div class="token-detail-row">
               <span class="token-detail-label">টোকেন ফি:</span>
               <span class="token-detail-value">
-                <input type="number" id="newTokenFee" value="800" style="width:100%;">
+                <input type="number" id="newTokenFee" value="1000" style="width:100%;">
               </span>
             </div>
             <div class="token-detail-row">
               <span class="token-detail-label">পরিশোধ:</span>
               <span class="token-detail-value">
-                <input type="number" id="newTokenPaid" value="800" style="width:100%;">
+                <input type="number" id="newTokenPaid" value="1000" style="width:100%;">
               </span>
             </div>
             <div class="token-detail-row">
@@ -1187,11 +1187,11 @@ if (patientTypeSelect && feeInput && paidInput) {
       feeInput.value = '';
       paidInput.value = '';
     } else if (this.value === 'new') {
+      feeInput.value = '1000';
+      paidInput.value = '1000';
+    } else {
       feeInput.value = '800';
       paidInput.value = '800';
-    } else {
-      feeInput.value = '600';
-      paidInput.value = '600';
     }
   });
 }
@@ -1237,8 +1237,8 @@ async function saveAndPrintNewToken() {
 
         // ২. টাইপ অনুযায়ী ডিফল্ট ফি সেট করা
         const feeStructure = {
-            new: 800,
-            old: 600,
+            new: 1000,
+            old: 800,
             microneedling: 3000,
             prp: 4000,
             cryosurgery: 2000,
@@ -1547,11 +1547,11 @@ if (editPatientTypeElem) {
     const selectedType = this.value;
 
     if (selectedType === 'new') {
+      if (feeInput) feeInput.value = '1000';
+      if (paidInput) paidInput.value = '1000';
+    } else if (selectedType === 'old') {
       if (feeInput) feeInput.value = '800';
       if (paidInput) paidInput.value = '800';
-    } else if (selectedType === 'old') {
-      if (feeInput) feeInput.value = '600';
-      if (paidInput) paidInput.value = '600';
     } else if (['microneedling', 'prp', 'cryosurgery', 'electrocautery'].includes(selectedType)) {
 
       if (feeInput) {
@@ -1592,7 +1592,7 @@ if (editPatientTypeElem) {
     const newAge = document.getElementById('editAge')?.value || '';
     const newPhone = document.getElementById('editPhone')?.value || '';
     const newPatientType = document.getElementById('editPatientType')?.value || 'new';
-    const newFee = parseInt(document.getElementById('editFee')?.value) || (newPatientType === 'new' ? 800 : 600);
+    const newFee = parseInt(document.getElementById('editFee')?.value) || (newPatientType === 'new' ? 1000 : 800);
     const newPaid = parseInt(document.getElementById('editPaid')?.value) || 0;
     const newGivenBy = document.getElementById('editGivenBy')?.value || '';
     const oldPaid = currentTokenDoc.tokenPaid || 0;
@@ -1688,7 +1688,7 @@ if (editPatientTypeElem) {
     const newAge = document.getElementById('editAge')?.value || '';
     const newPhone = document.getElementById('editPhone')?.value || '';
     const newPatientType = document.getElementById('editPatientType')?.value || 'new';
-    const newFee = parseInt(document.getElementById('editFee')?.value) || (newPatientType === 'new' ? 800 : 600);
+    const newFee = parseInt(document.getElementById('editFee')?.value) || (newPatientType === 'new' ? 1000 : 800);
     const newPaid = parseInt(document.getElementById('editPaid')?.value) || 0;
     const newGivenBy = document.getElementById('editGivenBy')?.value || '';
     const oldPaid = currentTokenDoc.tokenPaid || 0;
