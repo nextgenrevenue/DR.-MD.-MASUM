@@ -597,18 +597,20 @@
                   <th>রোগীর নাম</th>
                   <th>বয়স</th>
                   <th>ফোন</th>
+                  <th>ওজন</th>
                   <th>ধরন</th>
                   <th>সেবা</th>
                   <th>ফি</th>
                   <th>পরিশোধ</th>
                   <th>বাকি</th>
                   <th>স্ট্যাটাস</th>
+                  <th>প্রস্তুতকারী</th>
                   <th>রেফারেন্স</th>
                   <th>অ্যাকশন</th>
                 </tr>
               </thead>
               <tbody id="tokenTableBody">
-                <tr><td colspan="13" style="text-align: center; padding: 40px;">লোডিং...</td></tr>
+                <tr><td colspan="15" style="text-align: center; padding: 40px;">লোডিং...</td></tr>
               </tbody>
             </table>
           </div>
@@ -698,7 +700,6 @@
 <script src="/components-inline.js"></script>
 <script>
   // ==================== অথেন্টিকেশন ====================
-// ==================== অথেন্টিকেশন (SweetAlert2 সহ) ====================
   function checkAuthentication() {
     const isLoggedIn = sessionStorage.getItem('adminLoggedIn');
     const loginTime = sessionStorage.getItem('loginTime');
@@ -741,6 +742,7 @@
       loadTokenData(); 
     }
   });
+
   // ==================== ফায়ারবেস কনফিগার ====================
   const firebaseConfig = {
       apiKey: "AIzaSyDAdGUtNVgs5UspQeH8hL0i-L0WvPpOWnE",
@@ -971,7 +973,7 @@ async function loadTokenData() {
       
       // ৩. Patient type filter (সার্জারি এবং নির্দিষ্ট প্রসিডিউর ফিল্টারিং সমর্থিত)
       if (patientType && patientType !== 'all') {
-        const surgeryTypes = ['microneedling', 'prp', 'cryosurgery', 'electrocautery', 'surgery'];
+        const surgeryTypes = ['microneedling', 'prp', 'cryosurgery', 'electrocautery', 'exosome', 'laser', 'surgery'];
 
         if (patientType === 'due') {
           tokens = tokens.filter(t => {
@@ -1024,6 +1026,8 @@ function renderTokenTable(tokens) {
     'prp': 'পি আর পি',
     'cryosurgery': 'ক্রায়োসার্জারি',
     'electrocautery': 'ইলেক্ট্রোক্যাটারি',
+    'exosome': 'এক্সোসোম',
+    'laser': 'লেজার',
     'surgery': 'সার্জারি'
   };
 
@@ -1036,7 +1040,13 @@ function renderTokenTable(tokens) {
     const serialNumber = token.serial || token.appointmentSerial || '—';
     const givenBy = token.givenBy || token.reference || '—';
     const docDate = getDocDate(token);
-
+    const weightDisplay =
+  token.patientWeight !== null &&
+  token.patientWeight !== undefined &&
+  token.patientWeight !== ''
+    ? `${toBengaliNumber(token.patientWeight)} কেজি`
+    : '—';
+    const createdByDisplay = token.createdByName || token.createdBy || '—';
     // ধরন এবং সেবা নির্ধারণ
     const rawType = String(token.patientType || token.type || '').toLowerCase();
     const isSurgery = Object.keys(surgeryMap).includes(rawType);
@@ -1063,13 +1073,15 @@ function renderTokenTable(tokens) {
         <td><strong>${escapeHtml(token.patientName || '—')}</strong></td>
         <td>${token.patientAge || '—'}</td>
         <td>${token.patientPhone || '—'}</td>
+        <td>${weightDisplay}</td>
         <td><strong style="color: ${isSurgery ? '#8b5cf6' : '#374151'};">${displayType}</strong></td>
         <td>${displayService}</td>
         <td>${toBengaliNumber(fee)} টাকা</td>
         <td>${toBengaliNumber(paid)} টাকা</td>
         <td>${toBengaliNumber(due)} টাকা</td>
         <td><span class="status-badge ${status === 'paid' ? 'status-paid' : 'status-due'}">${status === 'paid' ? 'পরিশোধিত' : 'বাকি'}</span></td>
-        <td>${givenBy}</td>
+        <td>${createdByDisplay}</td>
+        <td>${escapeHtml(givenBy)}</td>
         <td>
           <div class="action-buttons">
             <button class="btn-view" onclick="viewTokenDetails('${token.id}')">
@@ -1117,7 +1129,7 @@ function renderTokenTable(tokens) {
             <div class="token-detail-row">
               <span class="token-detail-label">রোগীর নাম:</span>
               <span class="token-detail-value">
-                <input type="text" id="newTokenName" placeholder="রোগীর নাম লিখুন" style="width:100%;" required>
+                <input type="text" id="newTokenName" placeholder="রোগীর নাম লিখুন" style="width:100%;" required oninput="capitalizeNameInput(this)">
               </span>
             </div>
             <div class="token-detail-row">
@@ -1133,6 +1145,12 @@ function renderTokenTable(tokens) {
               <span class="token-detail-value"><input type="text" id="newTokenPhone" placeholder="ফোন নম্বর" style="width:100%;"></span>
             </div>
             <div class="token-detail-row">
+              <span class="token-detail-label">ওজন:</span>
+              <span class="token-detail-value">
+                <input type="number" id="newTokenWeight" placeholder="কেজি (যেমন: ৬৫)" min="0" step="0.1" style="width:100%;">
+              </span>
+            </div>
+            <div class="token-detail-row">
               <span class="token-detail-label">রোগীর ধরন:</span>
               <span class="token-detail-value">
                 <select id="newTokenPatientType" style="width:100%;">
@@ -1142,6 +1160,8 @@ function renderTokenTable(tokens) {
                   <option value="prp">পি আর পি</option>
                   <option value="cryosurgery">ক্রায়োসার্জারি</option>
                   <option value="electrocautery">ইলেক্ট্রোক্যাটারি</option>
+                  <option value="laser">লেজার</option>
+                  <option value="exosome">এক্সোসোম</option>
                 </select>
               </span>
             </div>
@@ -1182,7 +1202,7 @@ function renderTokenTable(tokens) {
     
 if (patientTypeSelect && feeInput && paidInput) {
   patientTypeSelect.addEventListener('change', function() {
-    const surgeryTypes = ['microneedling', 'prp', 'cryosurgery', 'electrocautery', 'surgery'];
+    const surgeryTypes = ['microneedling', 'prp', 'cryosurgery', 'electrocautery', 'exosome', 'laser', 'surgery'];
     if (surgeryTypes.includes(this.value.toLowerCase())) {
       feeInput.value = '';
       paidInput.value = '';
@@ -1194,8 +1214,18 @@ if (patientTypeSelect && feeInput && paidInput) {
       paidInput.value = '800';
     }
   });
-}
+   }
   }
+
+  function capitalizeNameInput(el) {
+  const start = el.selectionStart;
+  const end = el.selectionEnd;
+  const formatted = el.value.replace(/(^|\s)([a-zA-Z])/g, (m, space, ch) => space + ch.toUpperCase());
+  if (formatted !== el.value) {
+    el.value = formatted;
+    el.setSelectionRange(start, end);
+  }
+}
 
   function closeTokenGiveBlankModal() {
     const modal = document.getElementById('tokenGiveBlankModal');
@@ -1208,7 +1238,7 @@ async function saveAndPrintNewToken() {
         showAlert('রোগীর নাম লিখুন', 'error');
         return;
     }
-
+    const adminName = sessionStorage.getItem('adminName') || sessionStorage.getItem('adminEmail') || 'অ্যাডমিন';
     const years = document.getElementById('newTokenAgeYears')?.value.trim();
     const months = document.getElementById('newTokenAgeMonths')?.value.trim();
     const days = document.getElementById('newTokenAgeDays')?.value.trim();
@@ -1229,7 +1259,7 @@ async function saveAndPrintNewToken() {
         const patientType = document.getElementById('newTokenPatientType').value;
         
         // ১. সাব-কালেকশন নির্ধারণ (নতুন প্রসিডিউরগুলোর জন্য)
-        const surgeryTypes = ['microneedling', 'prp', 'cryosurgery', 'electrocautery', 'surgery'];
+        const surgeryTypes = ['microneedling', 'prp', 'cryosurgery', 'electrocautery', 'exosome', 'laser', 'surgery'];
         const isSurgery = surgeryTypes.includes(patientType.toLowerCase());
         const subCollection = isSurgery 
             ? 'payment_surgery' 
@@ -1242,17 +1272,20 @@ async function saveAndPrintNewToken() {
             microneedling: 3000,
             prp: 4000,
             cryosurgery: 2000,
-            electrocautery: 2500
+            electrocautery: 2500,
+            exosome: 0,
+            laser: 0
         };
 
         const feeInput = parseInt(document.getElementById('newTokenFee').value);
         const defaultFee = feeStructure[patientType] !== undefined ? feeStructure[patientType] : 800;
         const fee = (!isNaN(feeInput) && feeInput > 0) ? feeInput : defaultFee;
-
         const paidInput = parseInt(document.getElementById('newTokenPaid').value);
         const paid = (!isNaN(paidInput) && paidInput >= 0) ? paidInput : fee;
         const age = getFormattedAge(years, months, days);
         const phone = document.getElementById('newTokenPhone').value || '';
+        const weightRaw = document.getElementById('newTokenWeight')?.value.trim() || '';
+        const weight = weightRaw !== '' ? Number(weightRaw) : null;
         const givenBy = document.getElementById('newTokenGivenBy')?.value || '';
         const due = fee - paid;
 
@@ -1290,6 +1323,7 @@ async function saveAndPrintNewToken() {
                 patientName: name,
                 patientAge: age,
                 patientPhone: phone,
+                patientWeight: weight,
                 patientType: patientType,
                 tokenFee: fee,
                 tokenPaid: paid,
@@ -1300,6 +1334,7 @@ async function saveAndPrintNewToken() {
                 note: `টোকেন প্রদান - ${tokenNumber}`,
                 status: due === 0 ? 'paid' : 'due',
                 source: 'tokenmanagement',
+                createdByName: adminName,
                 givenBy: givenBy,
                 reference: givenBy,
                 serial: null,
@@ -1324,6 +1359,7 @@ async function saveAndPrintNewToken() {
             tokenFee: fee, 
             tokenPaid: paid, 
             tokenDue: due, 
+            patientWeight: weight, 
             givenBy 
         });
 
@@ -1518,9 +1554,10 @@ async function viewTokenDetails(id) {
         <div class="token-detail-row"><span class="token-detail-label">রোগীর নাম:</span><span class="token-detail-value"><input type="text" id="editName" value="${escapeHtml(token.patientName || '')}"></span></div>
         <div class="token-detail-row"><span class="token-detail-label">বয়স:</span><span class="token-detail-value"><input type="text" id="editAge" value="${token.patientAge || ''}"></span></div>
         <div class="token-detail-row"><span class="token-detail-label">ফোন:</span><span class="token-detail-value"><input type="text" id="editPhone" value="${token.patientPhone || ''}"></span></div>
-       <div class="token-detail-row">
-  <span class="token-detail-label">ধরন:</span>
-   <span class="token-detail-value">
+        <div class="token-detail-row"><span class="token-detail-label">ওজন:</span><span class="token-detail-value"><input type="number" id="editWeight" value="${token.patientWeight || ''}" placeholder="কেজি (যেমন: ৬৫)" min="0" step="0.1"></span></div>
+        <div class="token-detail-row">
+          <span class="token-detail-label">ধরন:</span>
+          <span class="token-detail-value">
      <select id="editPatientType">
       <option value="new" ${(token.patientType || token.type) === 'new' ? 'selected' : ''}>নতুন রোগী</option>
       <option value="old" ${(token.patientType || token.type) === 'old' ? 'selected' : ''}>পুরাতন রোগী</option>
@@ -1528,6 +1565,8 @@ async function viewTokenDetails(id) {
       <option value="prp" ${(token.patientType || token.type) === 'prp' ? 'selected' : ''}>পি আর পি</option>
       <option value="cryosurgery" ${(token.patientType || token.type) === 'cryosurgery' ? 'selected' : ''}>ক্রায়োসার্জারি</option>
       <option value="electrocautery" ${(token.patientType || token.type) === 'electrocautery' ? 'selected' : ''}>ইলেক্ট্রোক্যাটারি</option>
+      <option value="laser" ${(token.patientType || token.type) === 'laser' ? 'selected' : ''}>লেজার</option>
+      <option value="exosome" ${(token.patientType || token.type) === 'exosome' ? 'selected' : ''}>এক্সোসোম</option>
      </select>
   </span>
 </div>
@@ -1552,7 +1591,7 @@ if (editPatientTypeElem) {
     } else if (selectedType === 'old') {
       if (feeInput) feeInput.value = '800';
       if (paidInput) paidInput.value = '800';
-    } else if (['microneedling', 'prp', 'cryosurgery', 'electrocautery'].includes(selectedType)) {
+    } else if (['microneedling', 'prp', 'cryosurgery', 'electrocautery', 'exosome', 'laser'].includes(selectedType)) {
 
       if (feeInput) {
         feeInput.value = '';
@@ -1582,41 +1621,84 @@ if (editPatientTypeElem) {
     }
   }
 
-  async function saveTokenDetails() {
+  function getTargetPaymentSubCollection(patientType) {
+    const surgeryTypes = [
+      'microneedling',
+      'prp',
+      'cryosurgery',
+      'electrocautery',
+      'exosome',
+      'laser',
+      'surgery'
+    ];
+    const normalized = String(patientType || '').toLowerCase();
+    if (surgeryTypes.includes(normalized)) return 'payment_surgery';
+    if (normalized === 'old') return 'payment_old';
+    return 'payment_new';
+  }
+  
+  async function findPaymentDocRef(tokenId) {
+  const tokenDateFolder = String(tokenId).split('-')[0];
+  const subCollections = ['payment_new', 'payment_old', 'payment_surgery'];
+
+  for (const col of subCollections) {
+    const ref = db
+      .collection('paymentHistories')
+      .doc(tokenDateFolder)
+      .collection(col)
+      .doc(tokenId);
+    const snap = await ref.get();
+    if (snap.exists) return ref;
+  }
+  return null;
+}
+
+async function findAppointmentDocRef(appointmentId) {
+  if (!appointmentId) return null;
+  const apptDateFolder = String(appointmentId).split('-')[0];
+  const subCollections = ['new', 'old', 'surgery'];
+
+  for (const col of subCollections) {
+    const ref = db
+      .collection('appointments')
+      .doc(apptDateFolder)
+      .collection(col)
+      .doc(appointmentId);
+    const snap = await ref.get();
+    if (snap.exists) return ref;
+  }
+  return null;
+}
+
+ async function saveTokenDetails() {
     if (!currentTokenId || !currentTokenDoc) {
       showAlert('টোকেন তথ্য পাওয়া যায়নি', 'error');
       return;
     }
-    
+
     const newName = document.getElementById('editName')?.value || '';
     const newAge = document.getElementById('editAge')?.value || '';
     const newPhone = document.getElementById('editPhone')?.value || '';
+    const weightRaw = document.getElementById('editWeight')?.value.trim() || '';
+    const newWeight = weightRaw !== '' ? Number(weightRaw) : null;
     const newPatientType = document.getElementById('editPatientType')?.value || 'new';
     const newFee = parseInt(document.getElementById('editFee')?.value) || (newPatientType === 'new' ? 1000 : 800);
     const newPaid = parseInt(document.getElementById('editPaid')?.value) || 0;
     const newGivenBy = document.getElementById('editGivenBy')?.value || '';
     const oldPaid = currentTokenDoc.tokenPaid || 0;
     const newDue = newFee - newPaid;
-    
+
     try {
-      const tokenDateFolder = currentTokenId.split('-')[0];
-
-      let tokenRef = db.collection('paymentHistories').doc(tokenDateFolder).collection('payment_new').doc(currentTokenId);
-      let tokenDoc = await tokenRef.get();
-      
-      if (!tokenDoc.exists) {
-        tokenRef = db.collection('paymentHistories').doc(tokenDateFolder).collection('payment_old').doc(currentTokenId);
-        tokenDoc = await tokenRef.get();
-      }
-
-      if (!tokenDoc.exists) {
+      const tokenRef = await findPaymentDocRef(currentTokenId);
+      if (!tokenRef) {
         showAlert('❌ পেমেন্ট হিস্ট্রি ডকুমেন্ট খুঁজে পাওয়া যায়নি!', 'error');
         return;
       }
 
-      const existingData = tokenDoc.data();
-      let paymentHistory = existingData.paymentHistory || [];
-      
+      const tokenSnap = await tokenRef.get();
+      const existingData = tokenSnap.data() || {};
+      const paymentHistory = [...(existingData.paymentHistory || [])];
+
       if (newPaid !== oldPaid) {
         const difference = newPaid - oldPaid;
         paymentHistory.push({
@@ -1631,11 +1713,21 @@ if (editPatientTypeElem) {
           createdBy: sessionStorage.getItem('adminEmail') || 'admin'
         });
       }
-      
-      await tokenRef.update({
+
+      const targetSubCollection = getTargetPaymentSubCollection(newPatientType);
+      const tokenDateFolder = String(currentTokenId).split('-')[0];
+      const targetRef = db
+        .collection('paymentHistories')
+        .doc(tokenDateFolder)
+        .collection(targetSubCollection)
+        .doc(currentTokenId);
+
+      const updatedPayload = {
+        ...existingData,
         patientName: newName,
         patientAge: newAge,
         patientPhone: newPhone,
+        patientWeight: newWeight,
         patientType: newPatientType,
         tokenFee: newFee,
         tokenPaid: newPaid,
@@ -1643,35 +1735,31 @@ if (editPatientTypeElem) {
         status: newDue === 0 ? 'paid' : 'due',
         givenBy: newGivenBy,
         reference: newGivenBy,
-        paymentHistory: paymentHistory,
+        paymentHistory,
         lastUpdated: new Date().toISOString()
-      });
-      
-      if (currentTokenDoc.appointmentId) {
-        const appointmentId = currentTokenDoc.appointmentId;
-        const apptDateFolder = appointmentId.split('-')[0];
-        
-        let appointmentRef = db.collection('appointments').doc(apptDateFolder).collection('new').doc(appointmentId);
-        let appointmentDoc = await appointmentRef.get();
-        
-        if (!appointmentDoc.exists) {
-          appointmentRef = db.collection('appointments').doc(apptDateFolder).collection('old').doc(appointmentId);
-          appointmentDoc = await appointmentRef.get();
-        }
-        
-        if (appointmentDoc.exists) {
-          await appointmentRef.update({
-            tokenFee: newFee,
-            tokenPaid: newPaid,
-            lastTokenUpdate: new Date().toISOString()
-          });
-        }
+      };
+
+      if (tokenRef.path === targetRef.path) {
+        await tokenRef.update(updatedPayload);
+      } else {
+        const batch = db.batch();
+        batch.set(targetRef, updatedPayload);
+        batch.delete(tokenRef);
+        await batch.commit();
       }
-      
+
+      const appointmentRef = await findAppointmentDocRef(currentTokenDoc.appointmentId);
+      if (appointmentRef) {
+        await appointmentRef.update({
+          tokenFee: newFee,
+          tokenPaid: newPaid,
+          lastTokenUpdate: new Date().toISOString()
+        });
+      }
+
       showAlert('✅ টোকেন তথ্য সফলভাবে আপডেট হয়েছে', 'success');
       if (typeof closeTokenModal === 'function') closeTokenModal();
       if (typeof loadTokenData === 'function') loadTokenData();
-      
     } catch (err) {
       console.error('Save error:', err);
       showAlert('❌ সংরক্ষণ করতে সমস্যা হয়েছে: ' + err.message, 'error');
@@ -1683,10 +1771,12 @@ if (editPatientTypeElem) {
       showAlert('টোকেন তথ্য পাওয়া যায়নি', 'error');
       return;
     }
-    
+
     const newName = document.getElementById('editName')?.value || '';
     const newAge = document.getElementById('editAge')?.value || '';
     const newPhone = document.getElementById('editPhone')?.value || '';
+    const weightRaw = document.getElementById('editWeight')?.value.trim() || '';
+    const newWeight = weightRaw !== '' ? Number(weightRaw) : null;
     const newPatientType = document.getElementById('editPatientType')?.value || 'new';
     const newFee = parseInt(document.getElementById('editFee')?.value) || (newPatientType === 'new' ? 1000 : 800);
     const newPaid = parseInt(document.getElementById('editPaid')?.value) || 0;
@@ -1694,21 +1784,13 @@ if (editPatientTypeElem) {
     const oldPaid = currentTokenDoc.tokenPaid || 0;
     const newDue = newFee - newPaid;
 
-    const tokenDateFolder = currentTokenId.split('-')[0];
-
     try {
-      let tokenRef = db.collection('paymentHistories').doc(tokenDateFolder).collection('payment_new').doc(currentTokenId);
-      let tokenDoc = await tokenRef.get();
-      
-      if (!tokenDoc.exists) {
-        tokenRef = db.collection('paymentHistories').doc(tokenDateFolder).collection('payment_old').doc(currentTokenId);
-        tokenDoc = await tokenRef.get();
-      }
+      const tokenRef = await findPaymentDocRef(currentTokenId);
+      if (tokenRef) {
+        const tokenSnap = await tokenRef.get();
+        const existingData = tokenSnap.data() || {};
+        const paymentHistory = [...(existingData.paymentHistory || [])];
 
-      if (tokenDoc.exists) {
-        const existingData = tokenDoc.data();
-        let paymentHistory = existingData.paymentHistory || [];
-        
         if (newPaid !== oldPaid) {
           const difference = newPaid - oldPaid;
           paymentHistory.push({
@@ -1723,11 +1805,21 @@ if (editPatientTypeElem) {
             createdBy: sessionStorage.getItem('adminEmail') || 'admin'
           });
         }
-        
-        await tokenRef.update({
+
+        const targetSubCollection = getTargetPaymentSubCollection(newPatientType);
+        const tokenDateFolder = String(currentTokenId).split('-')[0];
+        const targetRef = db
+          .collection('paymentHistories')
+          .doc(tokenDateFolder)
+          .collection(targetSubCollection)
+          .doc(currentTokenId);
+
+        const updatedPayload = {
+          ...existingData,
           patientName: newName,
           patientAge: newAge,
           patientPhone: newPhone,
+          patientWeight: newWeight,
           patientType: newPatientType,
           tokenFee: newFee,
           tokenPaid: newPaid,
@@ -1735,29 +1827,26 @@ if (editPatientTypeElem) {
           status: newDue === 0 ? 'paid' : 'due',
           givenBy: newGivenBy,
           reference: newGivenBy,
-          paymentHistory: paymentHistory,
+          paymentHistory,
           lastUpdated: new Date().toISOString()
-        });
+        };
 
-        if (currentTokenDoc.appointmentId) {
-          const appointmentId = currentTokenDoc.appointmentId;
-          const apptDateFolder = appointmentId.split('-')[0];
-          
-          let appointmentRef = db.collection('appointments').doc(apptDateFolder).collection('new').doc(appointmentId);
-          let appointmentDoc = await appointmentRef.get();
-          
-          if (!appointmentDoc.exists) {
-            appointmentRef = db.collection('appointments').doc(apptDateFolder).collection('old').doc(appointmentId);
-            appointmentDoc = await appointmentRef.get();
-          }
-          
-          if (appointmentDoc.exists) {
-            await appointmentRef.update({
-              tokenFee: newFee,
-              tokenPaid: newPaid,
-              lastTokenUpdate: new Date().toISOString()
-            });
-          }
+        if (tokenRef.path === targetRef.path) {
+          await tokenRef.update(updatedPayload);
+        } else {
+          const batch = db.batch();
+          batch.set(targetRef, updatedPayload);
+          batch.delete(tokenRef);
+          await batch.commit();
+        }
+
+        const appointmentRef = await findAppointmentDocRef(currentTokenDoc.appointmentId);
+        if (appointmentRef) {
+          await appointmentRef.update({
+            tokenFee: newFee,
+            tokenPaid: newPaid,
+            lastTokenUpdate: new Date().toISOString()
+          });
         }
       }
 
@@ -1766,6 +1855,7 @@ if (editPatientTypeElem) {
         patientName: newName,
         patientAge: newAge,
         patientPhone: newPhone,
+        patientWeight: newWeight,
         patientType: newPatientType,
         tokenFee: newFee,
         tokenPaid: newPaid,
@@ -1775,13 +1865,10 @@ if (editPatientTypeElem) {
       };
 
       showAlert('✅ পরিবর্তন সেভ করা হয়েছে', 'success');
-      
-      // Call printTokenDirect with updatedToken before closing modal
       await printTokenDirect(updatedToken);
 
       if (typeof loadTokenData === 'function') loadTokenData();
       if (typeof closeTokenModal === 'function') closeTokenModal();
-
     } catch (err) {
       console.error('Print error:', err);
       showAlert('❌ প্রিন্ট করতে সমস্যা হয়েছে: ' + err.message, 'error');
@@ -1802,6 +1889,8 @@ async function printTokenDirect(tokenData) {
     'prp': 'পি আর পি',
     'cryosurgery': 'ক্রায়োসার্জারি',
     'electrocautery': 'ইলেক্ট্রোক্যাটারি',
+    'exosome': 'এক্সোসোম',
+    'laser': 'লেজার',
     'surgery': 'সার্জারি'
   };
 
@@ -1838,6 +1927,9 @@ async function printTokenDirect(tokenData) {
           <div class="token-num">${tokenNumber}</div>
           <div class="info-row"><span>রোগীর নাম:</span><span>${escapeHtml(t.patientName || '—')}</span></div>
           <div class="info-row"><span>বয়স:</span><span>${t.patientAge || '—'}</span></div>
+          ${t.patientWeight !== null && t.patientWeight !== undefined && t.patientWeight !== ''
+  ? `<div class="info-row"><span>ওজন:</span><span>${toBengaliNumber(t.patientWeight)} কেজি</span></div>`
+  : ''}
           <div class="info-row"><span>সেবা/ধরন:</span><span>${displayService}</span></div>
           <div class="info-row"><span>ফি:</span><span>${toBengaliNumber(t.tokenFee)} টাকা</span></div>
           <div class="footer">
@@ -1872,6 +1964,9 @@ async function printTokenDirect(tokenData) {
         <div style="display: flex; justify-content: space-between; margin-bottom: 5px;"><span>বয়স:</span><span>${t.patientAge || '—'}</span></div>
         <div style="display: flex; justify-content: space-between; margin-bottom: 5px;"><span>সেবা/ধরন:</span><span>${displayService}</span></div>
         <div style="display: flex; justify-content: space-between; margin-bottom: 5px;"><span>ফি:</span><span>${toBengaliNumber(t.tokenFee)} টাকা</span></div>
+        ${t.patientWeight !== null && t.patientWeight !== undefined && t.patientWeight !== ''
+  ? `<div style="display: flex; justify-content: space-between; margin-bottom: 5px;"><span>ওজন:</span><span>${toBengaliNumber(t.patientWeight)} কেজি</span></div>`
+  : ''}
       </div>
       <div style="margin-top: 15px; font-size: 8px; color: #666;">
         <p>Printed by: ${adminName}</p>
